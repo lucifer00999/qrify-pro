@@ -11,3 +11,4 @@ storage/store.json
 storage/uploads/*
 !storage/uploads/.gitkeep
 .aistudio/
+.vercel
