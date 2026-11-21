@@ -1,0 +1,409 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Primitives & Hardened Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPublicId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'set-admin-email-before-deploy@example.invalid' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidFileType(ft) {
+      return ft in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'plan', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'businessName', 'phone', 'category',
+          'logoUrl', 'address', 'website', 'publicBaseUrl', 'instagram', 'facebook', 'linkedin',
+          'plan', 'role', 'status', 'emailVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        isOptionalString(data, 'businessName', 160) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'category', 80) &&
+        isOptionalString(data, 'logoUrl', 500) &&
+        isOptionalString(data, 'address', 300) &&
+        isOptionalString(data, 'website', 300) &&
+        isOptionalString(data, 'publicBaseUrl', 300) &&
+        isOptionalString(data, 'instagram', 200) &&
+        isOptionalString(data, 'facebook', 200) &&
+        isOptionalString(data, 'linkedin', 200) &&
+        data.plan in ['free', 'pro', 'business'] &&
+        data.role in ['user', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        (!('emailVerified' in data) || data.emailVerified is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQrCode(data, publicId) {
+      return data.keys().hasAll([
+          'publicId', 'userId', 'title', 'businessName', 'category',
+          'currentFileUrl', 'currentFileName', 'currentFileType', 'currentFileSize',
+          'currentVersion', 'allowDownload', 'fgColor', 'bgColor', 'qrSize',
+          'ecLevel', 'frameStyle', 'showLogoInQr', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'publicId', 'userId', 'title', 'businessName', 'description', 'category',
+          'businessLogoUrl', 'coverImageUrl', 'currentFileUrl', 'currentFileName',
+          'currentFileType', 'currentFileSize', 'currentVersion', 'allowDownload',
+          'contactEmail', 'contactPhone', 'website', 'instagram',
+          'fgColor', 'bgColor', 'qrSize', 'ecLevel', 'frameStyle', 'ctaText',
+          'showLogoInQr', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.publicId is string && data.publicId == publicId && isValidPublicId(data.publicId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 140 &&
+        isOptionalString(data, 'description', 1000) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        isOptionalString(data, 'businessLogoUrl', 500) &&
+        isOptionalString(data, 'coverImageUrl', 500) &&
+        data.currentFileUrl is string && data.currentFileUrl.size() >= 1 && data.currentFileUrl.size() <= 500 &&
+        data.currentFileName is string && data.currentFileName.size() >= 1 && data.currentFileName.size() <= 200 &&
+        isValidFileType(data.currentFileType) &&
+        data.currentFileSize is int && data.currentFileSize >= 0 && data.currentFileSize <= 15728640 &&
+        data.currentVersion is int && data.currentVersion >= 1 && data.currentVersion <= 10000 &&
+        data.allowDownload is bool &&
+        isOptionalString(data, 'contactEmail', 254) &&
+        isOptionalString(data, 'contactPhone', 40) &&
+        isOptionalString(data, 'website', 300) &&
+        isOptionalString(data, 'instagram', 200) &&
+        data.fgColor is string && data.fgColor.size() == 7 && data.fgColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.bgColor is string && data.bgColor.size() == 7 && data.bgColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.qrSize is int && data.qrSize >= 128 && data.qrSize <= 1024 &&
+        data.ecLevel in ['L', 'M', 'Q', 'H'] &&
+        data.frameStyle in ['none', 'minimal', 'card', 'dark'] &&
+        isOptionalString(data, 'ctaText', 60) &&
+        data.showLogoInQr is bool &&
+        data.status in ['active', 'inactive', 'deleted'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContentVersion(data, publicId, versionId) {
+      return data.keys().hasAll([
+          'versionId', 'qrId', 'userId', 'versionNumber',
+          'fileUrl', 'fileName', 'fileType', 'fileSize', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'versionId', 'qrId', 'userId', 'versionNumber',
+          'fileUrl', 'fileName', 'fileType', 'fileSize', 'changeNotes', 'createdAt'
+        ]) &&
+        data.versionId is string && data.versionId == versionId && isValidId(data.versionId) &&
+        data.qrId is string && data.qrId == publicId && isValidPublicId(data.qrId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.versionNumber is int && data.versionNumber >= 1 && data.versionNumber <= 10000 &&
+        data.fileUrl is string && data.fileUrl.size() >= 1 && data.fileUrl.size() <= 500 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        isValidFileType(data.fileType) &&
+        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 15728640 &&
+        isOptionalString(data, 'changeNotes', 300) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidScanEvent(data, eventId) {
+      return data.keys().hasAll([
+          'eventId', 'qrId', 'ownerId', 'visitorHash',
+          'deviceType', 'browser', 'os', 'region', 'dateKey', 'scannedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'qrId', 'ownerId', 'visitorHash',
+          'deviceType', 'browser', 'os', 'region', 'dateKey', 'scannedAt'
+        ]) &&
+        data.eventId is string && data.eventId == eventId && isValidId(data.eventId) &&
+        data.qrId is string && isValidPublicId(data.qrId) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.visitorHash is string && data.visitorHash.size() >= 8 && data.visitorHash.size() <= 64 &&
+        data.visitorHash.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.deviceType in ['Mobile', 'Tablet', 'Desktop'] &&
+        data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 40 &&
+        data.os is string && data.os.size() >= 1 && data.os.size() <= 40 &&
+        data.region is string && data.region.size() >= 1 && data.region.size() <= 64 &&
+        data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.scannedAt is timestamp && data.scannedAt == request.time;
+    }
+
+    function isValidActivityLog(data, logId) {
+      return data.keys().hasAll(['logId', 'userId', 'action', 'targetType', 'targetId', 'targetTitle', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'userId', 'action', 'targetType', 'targetId', 'targetTitle', 'details', 'createdAt']) &&
+        data.logId is string && data.logId == logId && isValidId(data.logId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 64 &&
+        data.targetType in ['qr_code', 'document', 'profile', 'subscription', 'admin'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 160 &&
+        isOptionalString(data, 'details', 300) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['userId', 'plan', 'status', 'qrLimit', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'plan', 'status', 'qrLimit', 'razorpayCustomerId', 'razorpaySubscriptionId', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.plan in ['free', 'pro', 'business'] &&
+        data.status in ['active', 'past_due', 'cancelled'] &&
+        data.qrLimit is int && data.qrLimit >= 1 && data.qrLimit <= 500 &&
+        isOptionalString(data, 'razorpayCustomerId', 128) &&
+        isOptionalString(data, 'razorpaySubscriptionId', 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId} (PII strictly owner or admin)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().role == 'user' &&
+        incoming().plan == 'free' &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            existing().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().plan == existing().plan &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'businessName', 'phone', 'category', 'logoUrl',
+              'address', 'website', 'publicBaseUrl', 'instagram', 'facebook', 'linkedin',
+              'emailVerified', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /admins/{userId}
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /qr_codes/{publicId}
+    // -------------------------------------------------------------------------
+    match /qr_codes/{publicId} {
+      allow get: if isValidPublicId(publicId) && (
+        existing().status == 'active' ||
+        (isSignedIn() && existing().userId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidPublicId(publicId) &&
+        isValidQrCode(incoming(), publicId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().currentVersion == 1 &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidPublicId(publicId) &&
+        isValidQrCode(incoming(), publicId) &&
+        incoming().publicId == existing().publicId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            existing().status != 'deleted' && (
+              // Action 1: Edit QR metadata or visual styling
+              (
+                incoming().currentVersion == existing().currentVersion &&
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'title', 'businessName', 'description', 'category',
+                  'businessLogoUrl', 'coverImageUrl', 'allowDownload',
+                  'contactEmail', 'contactPhone', 'website', 'instagram',
+                  'fgColor', 'bgColor', 'qrSize', 'ecLevel', 'frameStyle',
+                  'ctaText', 'showLogoInQr', 'updatedAt'
+                ])
+              ) ||
+              // Action 2: Replace document or restore previous version (permanent QR unchanged)
+              (
+                incoming().currentVersion == existing().currentVersion + 1 &&
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'currentFileUrl', 'currentFileName', 'currentFileType',
+                  'currentFileSize', 'currentVersion', 'updatedAt'
+                ])
+              ) ||
+              // Action 3: Activate, deactivate, or soft-delete QR code
+              (
+                incoming().currentVersion == existing().currentVersion &&
+                incoming().status in ['active', 'inactive', 'deleted'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidPublicId(publicId) && isAdmin();
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /qr_codes/{publicId}/versions/{versionId}
+      // -----------------------------------------------------------------------
+      match /versions/{versionId} {
+        allow get: if isValidPublicId(publicId) && isValidId(versionId) && isSignedIn() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/qr_codes/$(publicId)).data.userId == request.auth.uid
+        );
+
+        allow list: if isSignedIn() && (
+          existing().userId == request.auth.uid || isAdmin()
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidPublicId(publicId) &&
+          isValidId(versionId) &&
+          isValidContentVersion(incoming(), publicId, versionId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/qr_codes/$(publicId)) &&
+          getAfter(/databases/$(database)/documents/qr_codes/$(publicId)).data.userId == request.auth.uid;
+
+        allow update, delete: if isValidPublicId(publicId) && isValidId(versionId) && isAdmin();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /scan_events/{eventId}
+    // -------------------------------------------------------------------------
+    match /scan_events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isValidId(eventId) &&
+        isValidScanEvent(incoming(), eventId) &&
+        exists(/databases/$(database)/documents/qr_codes/$(incoming().qrId)) &&
+        get(/databases/$(database)/documents/qr_codes/$(incoming().qrId)).data.status == 'active' &&
+        incoming().ownerId == get(/databases/$(database)/documents/qr_codes/$(incoming().qrId)).data.userId;
+
+      allow update, delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /activity_logs/{logId}
+    // -------------------------------------------------------------------------
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidActivityLog(incoming(), logId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if isValidId(logId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /subscriptions/{userId}
+    // -------------------------------------------------------------------------
+    match /subscriptions/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidSubscription(incoming(), userId) &&
+        incoming().plan == 'free' &&
+        incoming().status == 'active' &&
+        incoming().qrLimit == 2 &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isAdmin() &&
+        isValidSubscription(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

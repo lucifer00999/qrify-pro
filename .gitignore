@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+# Local development data: never commit user accounts or uploaded documents
+storage/store.json
+storage/uploads/*
+!storage/uploads/.gitkeep
+.aistudio/

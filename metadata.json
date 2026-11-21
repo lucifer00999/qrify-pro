@@ -1,0 +1,6 @@
+{
+  "name": "QRIFY PRO",
+  "description": "Smart Digital Catalogue & Permanent QR Code SaaS Platform. Publish PDFs and visual catalogues behind one permanent QR code with unlimited content updates, version history, and privacy-conscious scan analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

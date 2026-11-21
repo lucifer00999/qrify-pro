@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Manrope", "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color: #211B35;
+    background-color: #F7F5FB;
+  }
+
+  body {
+    min-width: 320px;
+    background: #F7F5FB;
+    color: #211B35;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    color: #211B35;
+    background: rgba(118, 87, 246, 0.18);
+  }
+
+  :focus-visible {
+    outline: 3px solid rgba(118, 87, 246, 0.38);
+    outline-offset: 2px;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perspective-1000 {
+    perspective: 1100px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+@layer components {
+  .landing-hero-section {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .landing-hero-section::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -2.5rem -1.5rem auto;
+    height: 43rem;
+    background:
+      radial-gradient(ellipse at 78% 16%, rgba(118, 87, 246, 0.14), transparent 46%),
+      radial-gradient(ellipse at 15% 56%, rgba(255, 136, 109, 0.09), transparent 39%);
+  }
+
+  .dashboard-shell {
+    background:
+      radial-gradient(ellipse at 90% 0%, rgba(118, 87, 246, 0.07), transparent 34%),
+      #F7F5FB;
+  }
+
+  .dashboard-sidebar {
+    background: linear-gradient(180deg, #241D3B 0%, #181427 100%);
+    box-shadow: 10px 0 38px rgba(28, 20, 49, 0.11);
+  }
+
+  .dashboard-sidebar nav button {
+    min-height: 44px;
+    border-radius: 13px;
+    transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+
+  .dashboard-sidebar nav button:hover {
+    transform: translateX(2px);
+  }
+
+  .dashboard-main-header {
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(16px);
+    border-bottom-color: #E7E2F0;
+  }
+
+  .dashboard-main {
+    max-width: 1680px;
+    padding: clamp(1rem, 2.2vw, 2.25rem);
+  }
+
+  .dashboard-main [class*="bg-white"][class*="border-slate-200"],
+  .dashboard-main [class*="bg-white"][class*="border-[#E7E2F0]"] {
+    border-color: #E7E2F0;
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(39, 29, 68, 0.045);
+  }
+
+  .brand-gradient {
+    background: linear-gradient(110deg, #7657F6 0%, #A78BFA 55%, #FF967C 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .landing-nav-header {
+    background: rgba(250, 248, 253, 0.88);
+    border-bottom: 1px solid rgba(231, 226, 240, 0.82);
+    box-shadow: 0 8px 34px rgba(39, 29, 68, 0.035);
+    backdrop-filter: blur(22px) saturate(145%);
+  }
+
+  .landing-hero-section > .grid > div:first-child {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .landing-hero-section > .grid > div:last-child {
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 28px;
+    box-shadow: 0 32px 80px rgba(40, 28, 73, 0.14), 0 8px 22px rgba(118, 87, 246, 0.08);
+    overflow: hidden;
+  }
+
+  .dashboard-shell {
+    min-height: 100vh;
+    background-color: #F7F5FB;
+  }
+
+  .dashboard-sidebar {
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .dashboard-sidebar > div:first-child {
+    height: 76px;
+    padding-inline: 1.4rem;
+    border-bottom-color: rgba(255, 255, 255, 0.09);
+  }
+
+  .dashboard-sidebar nav {
+    padding: 1.15rem 0.9rem;
+  }
+
+  .dashboard-sidebar nav button {
+    padding: 0.78rem 0.9rem;
+    letter-spacing: -0.01em;
+  }
+
+  .dashboard-sidebar nav button[class*="bg-[#7657F6]"] {
+    background: linear-gradient(110deg, #7657F6, #987BFF) !important;
+    box-shadow: 0 10px 24px rgba(118, 87, 246, 0.28);
+  }
+
+  .dashboard-main-header {
+    min-height: 76px;
+    padding-inline: clamp(1rem, 2.6vw, 2.5rem);
+    box-shadow: 0 8px 28px rgba(39, 29, 68, 0.035);
+  }
+
+  .dashboard-main {
+    width: 100%;
+    max-width: 1760px;
+    padding: clamp(1.1rem, 2.5vw, 2.65rem);
+    padding-bottom: 3.5rem;
+  }
+
+  .dashboard-main > div > [class*="grid"] > div,
+  .dashboard-main [class*="bg-white"][class*="border-slate-200"],
+  .dashboard-main [class*="bg-white"][class*="border-[#E7E2F0]"] {
+    border-color: #E7E2F0;
+    border-radius: 20px;
+    box-shadow: 0 12px 34px rgba(39, 29, 68, 0.055);
+  }
+
+  .dashboard-main button[class*="bg-[#7657F6]"] {
+    background-image: linear-gradient(110deg, #7657F6, #9275FF);
+    box-shadow: 0 8px 20px rgba(118, 87, 246, 0.18);
+  }
+
+  .dashboard-main button[class*="bg-[#7657F6]"]:hover {
+    filter: saturate(1.08) brightness(1.02);
+  }
+
+  .public-qr-shell {
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(118, 87, 246, 0.09), transparent 31%),
+      radial-gradient(ellipse at 90% 10%, rgba(255, 150, 124, 0.075), transparent 29%),
+      #F7F5FB;
+  }
+
+  .public-qr-shell > header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(18px) saturate(145%);
+    border-bottom-color: #E7E2F0;
+  }
+
+  .public-qr-shell > main > section:first-child {
+    border-radius: 24px;
+    box-shadow: 0 16px 44px rgba(39, 29, 68, 0.07);
+  }
+
+  .public-qr-shell > main > section:nth-child(2) {
+    border-radius: 24px;
+    box-shadow: 0 20px 54px rgba(39, 29, 68, 0.09);
+  }
+
+  .public-qr-shell > main > section:nth-child(2) > div:first-child {
+    background: linear-gradient(110deg, #F8F6FC, #F0ECFA);
+  }
+
+  .public-qr-shell canvas {
+    border-radius: 7px;
+    box-shadow: 0 14px 34px rgba(24, 20, 39, 0.12);
+  }
+
+  .public-qr-shell > footer {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(14px);
+  }
+
+  @media (max-width: 767px) {
+    .dashboard-sidebar { width: min(86vw, 300px); }
+    .dashboard-main { padding: 1rem; }
+    .public-qr-shell > main { padding-top: 1rem; padding-bottom: 1.5rem; }
+    .public-qr-shell > main > section:first-child,
+    .public-qr-shell > main > section:nth-child(2) { border-radius: 18px; }
+  }
+}
