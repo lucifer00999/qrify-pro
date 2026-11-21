@@ -403,9 +403,9 @@ async function hydrateServerStoreFromFirestore() {
     ...objectFromDocs<StoredFileMeta>(docsByKey.files || []),
   };
   store.resetTokens = objectFromDocs<PasswordResetToken>(docsByKey.resetTokens || []);
-  store.scanEvents = (docsByKey.scanEvents || []).map((item) => item.data() as ScanEventRecord)
+  store.scanEvents = (docsByKey.scanEvents || []).map((item) => item.data() as unknown as ScanEventRecord)
     .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
-  store.activityLogs = (docsByKey.activityLogs || []).map((item) => item.data() as ActivityLogRecord)
+  store.activityLogs = (docsByKey.activityLogs || []).map((item) => item.data() as unknown as ActivityLogRecord)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const databaseSnapshot: ServerStore = {
@@ -414,8 +414,8 @@ async function hydrateServerStoreFromFirestore() {
     versions: objectFromDocs<ContentVersionRecord[]>(docsByKey.versions || []),
     files: objectFromDocs<StoredFileMeta>(docsByKey.files || []),
     resetTokens: objectFromDocs<PasswordResetToken>(docsByKey.resetTokens || []),
-    scanEvents: (docsByKey.scanEvents || []).map((item) => item.data() as ScanEventRecord),
-    activityLogs: (docsByKey.activityLogs || []).map((item) => item.data() as ActivityLogRecord),
+    scanEvents: (docsByKey.scanEvents || []).map((item) => item.data() as unknown as ScanEventRecord),
+    activityLogs: (docsByKey.activityLogs || []).map((item) => item.data() as unknown as ActivityLogRecord),
   };
   lastFirestoreSnapshot = databaseSnapshot;
   firestorePersistenceReady = true;
@@ -607,7 +607,7 @@ async function uploadToVercelBlobIfConfigured(
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) return null;
   try {
-    const blob = await putVercelBlob(`qrify/${storedFileName}`, new Uint8Array(buffer), {
+    const blob = await putVercelBlob(`qrify/${storedFileName}`, Buffer.from(buffer), {
       access: 'public',
       addRandomSuffix: true,
       contentType: mimeType,
