@@ -35,3 +35,9 @@ test('Dirty Dozen #10-12: Versions enforce parent ownership, scan events validat
   assert.match(activeRules, /data\.scannedAt\s*is\s*timestamp\s*&&\s*data\.scannedAt\s*==\s*request\.time/);
   assert.match(activeRules, /get\(\/databases\/\$\(database\)\/documents\/qr_codes\/\$\(incoming\(\)\.qrId\)\)\.data\.status\s*==\s*'active'/);
 });
+
+
+test('51 MiB upload cap is enforced for current files and version history', () => {
+  assert.match(activeRules, /data\.currentFileSize is int && data\.currentFileSize >= 0 && data\.currentFileSize <= 53477376/);
+  assert.match(activeRules, /data\.fileSize is int && data\.fileSize >= 0 && data\.fileSize <= 53477376/);
+});

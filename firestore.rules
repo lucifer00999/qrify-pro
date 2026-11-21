@@ -40,10 +40,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'ayush05666@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerifiedUser() && request.auth.token.email == 'ayush05666@gmail.com';
     }
 
     function isOptionalString(data, field, maxLen) {
@@ -111,7 +108,7 @@ service cloud.firestore {
         data.currentFileUrl is string && data.currentFileUrl.size() >= 1 && data.currentFileUrl.size() <= 500 &&
         data.currentFileName is string && data.currentFileName.size() >= 1 && data.currentFileName.size() <= 200 &&
         isValidFileType(data.currentFileType) &&
-        data.currentFileSize is int && data.currentFileSize >= 0 && data.currentFileSize <= 15728640 &&
+        data.currentFileSize is int && data.currentFileSize >= 0 && data.currentFileSize <= 53477376 &&
         data.currentVersion is int && data.currentVersion >= 1 && data.currentVersion <= 10000 &&
         data.allowDownload is bool &&
         isOptionalString(data, 'contactEmail', 254) &&
@@ -146,7 +143,7 @@ service cloud.firestore {
         data.fileUrl is string && data.fileUrl.size() >= 1 && data.fileUrl.size() <= 500 &&
         data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
         isValidFileType(data.fileType) &&
-        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 15728640 &&
+        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 53477376 &&
         isOptionalString(data, 'changeNotes', 300) &&
         data.createdAt is timestamp;
     }
@@ -209,7 +206,9 @@ service cloud.firestore {
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
-        incoming().role == 'user' &&
+        incoming().email == request.auth.token.email &&
+        incoming().emailVerified == request.auth.token.email_verified &&
+        ((isAdmin() && incoming().role == 'admin') || (!isAdmin() && incoming().role == 'user')) &&
         incoming().plan == 'free' &&
         incoming().status == 'active' &&
         incoming().createdAt == request.time &&
@@ -219,6 +218,8 @@ service cloud.firestore {
         isValidId(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().emailVerified == existing().emailVerified &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           isAdmin() || (
@@ -230,7 +231,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'businessName', 'phone', 'category', 'logoUrl',
               'address', 'website', 'publicBaseUrl', 'instagram', 'facebook', 'linkedin',
-              'emailVerified', 'updatedAt'
+              'updatedAt'
             ])
           )
         );

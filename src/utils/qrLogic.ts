@@ -23,7 +23,7 @@ export const ALLOWED_EXTENSIONS: readonly string[] = [
   '.webp',
 ] as const;
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB default safe limit
+export const MAX_UPLOAD_BYTES = 51 * 1024 * 1024; // 51 MiB maximum upload size
 
 export function isValidPublicId(id: string): boolean {
   return typeof id === 'string' && /^[a-zA-Z0-9_-]{4,64}$/.test(id);

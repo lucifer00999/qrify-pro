@@ -53,7 +53,7 @@ export function ReplaceDocumentModal({ qr, profile, authToken, qrOrigin, onClose
   const fileRef = useRef<HTMLInputElement>(null);
 
   const origin = qrOrigin || (typeof window !== 'undefined' ? window.location.origin : 'https://qrifypro.vercel.app');
-  const maxBytes = (PLAN_DEFINITIONS[profile.plan]?.maxFileSizeMb || 10) * 1024 * 1024;
+  const maxBytes = (PLAN_DEFINITIONS[profile.plan]?.maxFileSizeMb || 51) * 1024 * 1024;
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;

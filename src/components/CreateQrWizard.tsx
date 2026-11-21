@@ -98,7 +98,7 @@ export function CreateQrWizard({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const quota = canCreateActiveQr(profile.plan, activeQrCount);
-  const maxBytes = (PLAN_DEFINITIONS[profile.plan]?.maxFileSizeMb || 10) * 1024 * 1024;
+  const maxBytes = (PLAN_DEFINITIONS[profile.plan]?.maxFileSizeMb || 51) * 1024 * 1024;
   const origin = qrOrigin || (typeof window !== 'undefined' ? window.location.origin : 'https://qrifypro.vercel.app');
 
   const handleFileSelect = async (file: File | undefined) => {
@@ -500,7 +500,7 @@ export function CreateQrWizard({
             <h2 className="font-display text-xl font-bold text-[#211B35]">Step 3: Upload Digital Content</h2>
             <p className="text-sm text-slate-500 mt-1">
               Upload your menu, catalogue, price list, or brochure. Supported formats: PDF, JPG, JPEG, PNG, WEBP (up to{' '}
-              {PLAN_DEFINITIONS[profile.plan]?.maxFileSizeMb || 10} MB).
+              {PLAN_DEFINITIONS[profile.plan]?.maxFileSizeMb || 51} MB).
             </p>
           </div>
 

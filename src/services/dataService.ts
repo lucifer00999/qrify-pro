@@ -6,6 +6,7 @@ import {
   getDocs,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -27,6 +28,7 @@ import type {
   UserProfile,
 } from '../types.ts';
 import {
+  MAX_UPLOAD_BYTES,
   aggregateScanAnalytics,
   canCreateActiveQr,
   generatePermanentPublicId,
@@ -35,6 +37,7 @@ import {
 } from '../utils/qrLogic.ts';
 
 const BOOTSTRAP_ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase();
+
 
 function toIso(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -57,6 +60,9 @@ export async function uploadDocumentFile(
   fileType: AllowedFileMime;
   fileSize: number;
 }> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('File exceeds the maximum upload size of 51 MB.');
+  }
   const runtime = await fetchRuntimeConfig();
   if (runtime.isVercel) {
     if (!runtime.blobConfigured) {
@@ -131,69 +137,101 @@ export async function ensureFirestoreUserProfile(
   displayName: string,
   emailVerified: boolean
 ): Promise<UserProfile> {
+  if (!uid || !email.trim()) {
+    throw new Error('Google sign-in did not provide a valid user ID and email address.');
+  }
+  if (!emailVerified) {
+    throw new Error('Please use a Google account with a verified email address.');
+  }
+
+  const normalizedEmail = email.trim();
+  const isBootstrapAdmin = normalizedEmail.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL;
   const ref = doc(db, 'users', uid);
+
   try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const d = snap.data();
-      const isBootstrapAdmin = emailVerified && email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL && Boolean(BOOTSTRAP_ADMIN_EMAIL);
+    return await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(ref);
+
+      if (snap.exists()) {
+        const d = snap.data();
+        if (isBootstrapAdmin && d.role !== 'admin') {
+          transaction.update(ref, { role: 'admin', updatedAt: serverTimestamp() });
+        }
+        const storedPlan: PlanTier = d.plan === 'pro' || d.plan === 'business' ? d.plan : 'free';
+        const storedStatus = d.status === 'suspended' ? 'suspended' : 'active';
+        return {
+          uid,
+          email: normalizedEmail,
+          fullName: typeof d.fullName === 'string' && d.fullName ? d.fullName : displayName || normalizedEmail.split('@')[0],
+          businessName: typeof d.businessName === 'string' ? d.businessName : '',
+          phone: typeof d.phone === 'string' ? d.phone : '',
+          category: typeof d.category === 'string' ? d.category : 'Restaurant & Cafe',
+          logoUrl: typeof d.logoUrl === 'string' ? d.logoUrl : '',
+          address: typeof d.address === 'string' ? d.address : '',
+          website: typeof d.website === 'string' ? d.website : '',
+          publicBaseUrl: typeof d.publicBaseUrl === 'string' ? d.publicBaseUrl : '',
+          instagram: typeof d.instagram === 'string' ? d.instagram : '',
+          facebook: typeof d.facebook === 'string' ? d.facebook : '',
+          linkedin: typeof d.linkedin === 'string' ? d.linkedin : '',
+          plan: storedPlan,
+          // Never trust a profile's stored role; derive admin access from verified identity.
+          role: isBootstrapAdmin ? 'admin' : 'user',
+          status: storedStatus,
+          emailVerified: true,
+          authProvider: 'firebase',
+          createdAt: toIso(d.createdAt),
+          updatedAt: toIso(d.updatedAt),
+        };
+      }
+
+      const fullName = (displayName || normalizedEmail.split('@')[0] || 'Business Owner').slice(0, 120);
+      const businessName = `${fullName}'s Business`;
+      const now = new Date().toISOString();
+      transaction.set(ref, {
+        uid,
+        email: normalizedEmail,
+        fullName,
+        businessName,
+        phone: '',
+        category: 'Restaurant & Cafe',
+        logoUrl: '',
+        address: '',
+        website: '',
+        publicBaseUrl: '',
+        instagram: '',
+        facebook: '',
+        linkedin: '',
+        plan: 'free',
+        role: isBootstrapAdmin ? 'admin' : 'user',
+        status: 'active',
+        emailVerified: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
       return {
         uid,
-        email: d.email || email,
-        fullName: d.fullName || displayName || email.split('@')[0],
-        businessName: d.businessName || '',
-        phone: d.phone || '',
-        category: d.category || 'Restaurant & Cafe',
-        logoUrl: d.logoUrl || '',
-        address: d.address || '',
-        website: d.website || '',
-        publicBaseUrl: d.publicBaseUrl || '',
-        instagram: d.instagram || '',
-        facebook: d.facebook || '',
-        linkedin: d.linkedin || '',
-        plan: (d.plan as PlanTier) || 'free',
-        role: isBootstrapAdmin ? 'admin' : d.role || 'user',
-        status: d.status || 'active',
-        emailVerified: Boolean(d.emailVerified ?? emailVerified),
+        email: normalizedEmail,
+        fullName,
+        businessName,
+        phone: '',
+        category: 'Restaurant & Cafe',
+        logoUrl: '',
+        address: '',
+        website: '',
+        publicBaseUrl: '',
+        instagram: '',
+        facebook: '',
+        linkedin: '',
+        plan: 'free',
+        role: isBootstrapAdmin ? 'admin' : 'user',
+        status: 'active',
+        emailVerified: true,
         authProvider: 'firebase',
-        createdAt: toIso(d.createdAt),
-        updatedAt: toIso(d.updatedAt),
+        createdAt: now,
+        updatedAt: now,
       };
-    }
-
-    const fullName = (displayName || email.split('@')[0] || 'Business Owner').slice(0, 120);
-    const payload = {
-      uid,
-      email,
-      fullName,
-      businessName: `${fullName}'s Business`,
-      phone: '',
-      category: 'Restaurant & Cafe',
-      logoUrl: '',
-      address: '',
-      website: '',
-      publicBaseUrl: '',
-      instagram: '',
-      facebook: '',
-      linkedin: '',
-      plan: 'free',
-      role: 'user',
-      status: 'active',
-      emailVerified,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    await setDoc(ref, payload);
-    const now = new Date().toISOString();
-    return {
-      ...payload,
-      plan: 'free',
-      role: emailVerified && email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL && Boolean(BOOTSTRAP_ADMIN_EMAIL) ? 'admin' : 'user',
-      status: 'active',
-      authProvider: 'firebase',
-      createdAt: now,
-      updatedAt: now,
-    };
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
   }

@@ -23,6 +23,7 @@ import {
   type UserProfile,
 } from '../src/types.ts';
 import {
+  MAX_UPLOAD_BYTES,
   aggregateScanAnalytics,
   applyContentReplacement,
   canCreateActiveQr,
@@ -622,7 +623,7 @@ async function uploadToVercelBlobIfConfigured(
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: MAX_UPLOAD_BYTES },
 });
 
 export function createApiApp(): Express {
@@ -918,7 +919,7 @@ export function createApiApp(): Express {
       // Enforce the account plan for server-managed users and an absolute cap
       // for Firebase users (their plan profile lives in the app's named database).
       const accountPlan = store.users[user.uid]?.profile.plan;
-      const maximumSizeInBytes = (PLAN_DEFINITIONS[accountPlan || 'business']?.maxFileSizeMb || 15) * 1024 * 1024;
+      const maximumSizeInBytes = Math.min((PLAN_DEFINITIONS[accountPlan || 'business']?.maxFileSizeMb || 51) * 1024 * 1024, MAX_UPLOAD_BYTES);
       const uploadResponse = await handleUpload({
         body: req.body,
         request: req,
@@ -964,7 +965,7 @@ export function createApiApp(): Express {
       }
 
       const plan: PlanTier = store.users[req.authUser!.uid]?.profile.plan || 'free';
-      const maxBytes = (PLAN_DEFINITIONS[plan]?.maxFileSizeMb || 10) * 1024 * 1024;
+      const maxBytes = Math.min((PLAN_DEFINITIONS[plan]?.maxFileSizeMb || 51) * 1024 * 1024, MAX_UPLOAD_BYTES);
 
       const metaCheck = validateFileMetadata(file.originalname, file.mimetype, file.size, maxBytes);
       if (!metaCheck.valid) {
