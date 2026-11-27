@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Mail, Lock, Building2, User, ArrowRight, CheckCircle2, AlertCircle, KeyRound } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase.ts';
 import { ensureFirestoreUserProfile } from '../services/dataService.ts';
 import { BUSINESS_CATEGORIES, type UserProfile } from '../types.ts';
@@ -42,10 +42,32 @@ export function AuthModal({ initialMode = 'login', onClose, onAuthenticated }: A
       );
       onAuthenticated(profile, token);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in could not be completed.';
-      if (msg.includes('popup-closed-by-user')) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+
+      if (code === 'auth/popup-blocked') {
+        setInfo('Your browser blocked the sign-in popup. Redirecting to Google…');
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          const redirectMessage =
+            redirectErr instanceof Error
+              ? redirectErr.message
+              : 'Google redirect sign-in could not be started.';
+          setInfo(null);
+          setError(redirectMessage);
+        }
+      } else if (code === 'auth/unauthorized-domain') {
+        setError(
+          'This website domain is not authorised in Firebase Authentication. Add qrify-pro1.vercel.app under Firebase Console → Authentication → Settings → Authorized domains, then reload this page.'
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
         setError('Sign-in popup was closed before completing authentication.');
       } else {
+        const msg = err instanceof Error ? err.message : 'Google sign-in could not be completed.';
         setError(msg);
       }
     } finally {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './lib/firebase.ts';
 import { ensureFirestoreUserProfile } from './services/dataService.ts';
 import type { UserProfile } from './types.ts';
@@ -56,6 +56,20 @@ export default function App() {
       }
       setAuthReady(true);
     });
+
+    // signInWithRedirect returns to the current URL. When Google returns a
+    // credential to the landing route, move the signed-in user to the dashboard.
+    void getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user && window.location.pathname === '/') {
+          window.history.replaceState({}, '', '/dashboard');
+          setPathname('/dashboard');
+        }
+      })
+      .catch((err) => {
+        console.error('Google redirect sign-in could not be completed:', err);
+      });
+
     return () => unsub();
   }, []);
 
